@@ -1,0 +1,7 @@
+[package]
+name = "encos"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+frunk_core = "0.5"
