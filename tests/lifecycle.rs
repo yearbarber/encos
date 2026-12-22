@@ -71,7 +71,6 @@ fn world_teardown_cleans_up_rows_even_if_owners_are_forgotten() {
         for _ in 0..128 {
             let _owner = world.spawn(hlist![Counted(&drops)]);
         }
-        // Safe Rust permits skipping an owner's destructor.
         let _forgotten = std::mem::ManuallyDrop::new(world.spawn(hlist![Counted(&drops)]));
         assert_eq!(drops.get(), 0);
     });

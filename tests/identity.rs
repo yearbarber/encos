@@ -56,3 +56,26 @@ fn empty_entities_still_have_distinct_identities() {
         assert_eq!(owners, [(true, false), (false, true)]);
     });
 }
+
+#[test]
+fn skipping_folding_and_switching_to_ids_keep_the_same_remaining_length() {
+    World::<Tables>::run(|mut w| {
+        let owners = w.spawn_batch_from_iter((0..11).map(|n| hlist![n]));
+        let mut query = w.query::<Actor, Inspect>();
+        assert_eq!(*query.nth(4).unwrap().head, 4);
+        let mut rest = query.with_ids();
+        assert_eq!(rest.len(), 6);
+        let (key, row) = rest.nth(2).unwrap();
+        assert!(key.matches(&owners[7]));
+        assert_eq!(*row.head, 7);
+        assert_eq!(rest.len(), 3);
+        assert_eq!(rest.fold(0, |sum, (_, row)| sum + row.head), 27);
+        let mut empty = w.query::<Actor, HNil>();
+        assert!(empty.nth(3).is_some());
+        assert_eq!(empty.fold(0, |n, _| n + 1), 7);
+        let mut exhausted = w.query::<Actor, HNil>();
+        assert!(exhausted.nth(usize::MAX).is_none());
+        assert!(exhausted.next().is_none());
+        assert_eq!(exhausted.with_ids().len(), 0);
+    });
+}

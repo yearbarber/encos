@@ -3,5 +3,13 @@ name = "encos"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+parallel = ["dep:rayon"]
+
 [dependencies]
 frunk_core = "0.5"
+rayon = { version = "1.11", optional = true }
+
+[[example]]
+name = "parallel"
+required-features = ["parallel"]

@@ -116,7 +116,6 @@ fn preserve_pending_during_panic() {
         let a = w.spawn(hlist![Panics(true), Count(&n), 1u32]);
         let b = w.spawn(hlist![Panics(false), Count(&n), 2u32]);
         let c = w.spawn(hlist![Panics(false), Count(&n), 3u32]);
-        // The queue is a stack, so the panicking row is removed first.
         drop(b);
         drop(a);
         assert!(catch_unwind(AssertUnwindSafe(|| w.flush())).is_err());
@@ -127,6 +126,28 @@ fn preserve_pending_during_panic() {
         assert_eq!(w.flush(), 0);
     });
     assert_eq!(n.get(), 3);
+}
+
+#[test]
+fn a_fully_queued_table_still_drops_one_row_at_a_time_when_it_needs_to() {
+    let drops = Cell::new(0);
+    type Row<'a> = HList![Panics, Count<'a>, u32];
+    with_world::<HList![Row<'_>], _, _>(|mut w| {
+        let first = w.spawn(hlist![Panics(false), Count(&drops), 1u32]);
+        let second = w.spawn(hlist![Panics(true), Count(&drops), 2u32]);
+        let third = w.spawn(hlist![Panics(false), Count(&drops), 3u32]);
+        drop(first);
+        drop(second);
+        drop(third);
+        assert!(catch_unwind(AssertUnwindSafe(|| w.flush())).is_err());
+        assert_eq!(drops.get(), 2);
+        let new = w.spawn(hlist![Panics(false), Count(&drops), 4u32]);
+        assert_eq!(w.flush(), 1);
+        assert_eq!(drops.get(), 3);
+        assert_eq!(w.flush(), 0);
+        drop(w.destroy(new));
+        assert_eq!(drops.get(), 4);
+    });
 }
 #[test]
 fn world_before_owner() {

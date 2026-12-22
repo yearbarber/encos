@@ -86,7 +86,6 @@ fn a_no_op_update_keeps_the_revision_and_a_swap_moves_it_with_the_row() {
     });
 }
 
-// A concrete list of changes that can be built while a query is active.
 enum Command<'w> {
     Spawn(Actor),
     Remove(Entity<'w, frunk_core::indices::Here>),

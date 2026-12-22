@@ -3,30 +3,79 @@ macro_rules! registry {
     ($registry:ident { $($table:ident : [$($col:ident),* $(,)?]),* $(,)? }) => {
         $(
             type $table = $crate::prelude::HList![$($col),*];
-            const _: () = {
-                #[allow(dead_code)]
-                trait OneColumn {}
-                $( impl OneColumn for $col {} )*
-            };
+            $crate::__encos_registry!(@unique $registry OneColumn [$($col,)*]);
         )*
-        type $registry = $crate::prelude::HList![$($table),*];
+        $crate::__encos_registry!(@unique $registry OneTable [$($table,)*]);
+        $crate::__encos_registry!($registry [$($table,)*]);
+    };
+    ($registry:ident = [$($items:tt)*] $(,)?) => {
+        $crate::__encos_combinations!(@build $registry [] [] [[]] ; $($items)* ,);
+    };
+    ($registry:ident = [$($items:tt)*], large $(,)?) => {
+        $crate::__encos_combinations!(@build $registry [large] [] [[]] ; $($items)* ,);
+    };
+}
+
+#[macro_export]
+macro_rules! registry_all {
+    ($registry:ident, [$($component:ident),* $(,)?] $(, $mode:ident)? $(,)?) => {
+        $crate::registry!($registry = [$($component?),*] $(, $mode)?);
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __encos_combinations {
+    (@build $reg:ident [+ + + + + +] $seen:tt $tables:tt ; $next:ident ?, $($rest:tt)*) => {
+        compile_error!(concat!(
+            "a seventh optional component generates at least 128 archetypes. ",
+            "Make a component required, use named tables, or pass `, large` and ",
+            "raise the recursion limit in the calling crate."
+        ));
+    };
+    (@build $reg:ident [$($count:tt)*] [$($seen:ident,)*] [$([$($col:ident,)*])*] ;
+        $next:ident ?, $($rest:tt)*) => {
+        $crate::__encos_combinations!(@build $reg [$($count)* +] [$($seen,)* $next,]
+            [$([$($col,)*])* $([$($col,)* $next,])*] ; $($rest)*);
+    };
+    (@build $reg:ident [$($count:tt)*] [$($seen:ident,)*] [$([$($col:ident,)*])*] ;
+        $next:ident, $($rest:tt)*) => {
+        $crate::__encos_combinations!(@build $reg [$($count)*] [$($seen,)* $next,]
+            [$([$($col,)* $next,])*] ; $($rest)*);
+    };
+    (@build $reg:ident [$($count:tt)*] [$($seen:ident,)*] [$([$($col:ident,)*])*] ; $(,)?) => {
+        $crate::__encos_registry!(@unique $reg OneComponent [$($seen,)*]);
+        $crate::__encos_registry!($reg [$($crate::prelude::HList![$($col),*],)*]);
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __encos_registry {
+    (@unique $registry:ident $check:ident [$($item:ident,)*]) => {
         const _: () = {
-            #[allow(dead_code)]
-            trait OneTable {}
-            $( impl OneTable for $table {} )*
+            #[allow(non_snake_case)]
+            mod $registry {
+                #[allow(dead_code)]
+                pub trait $check {}
+            }
+            $(impl $registry::$check for $item {})*
         };
+    };
+    ($registry:ident [$($table:ty,)*]) => {
+        type $registry = $crate::prelude::HList![$($table),*];
         #[allow(unused_macros)]
         macro_rules! $registry {
             ((@count $filter:tt)) => {{
                 0usize $(+ $crate::matching::check::count(&|| {
-                    $crate::__encos_match!(@plan $table $filter)
+                    $crate::__encos_match!(@plan $table, $filter)
                 }))*
             }};
             (($w:ident $visit:tt)) => {{
                 let tables = $w.__encos_tables();
                 $(
                     let (table, tables): ($crate::world::tables::Table<'_, $table>, _) = tables.split();
-                    $crate::__encos_match!(@table $table table $visit);
+                    $crate::__encos_match!(@table $table, table $visit);
                 )*
             }};
         }
@@ -49,7 +98,6 @@ macro_rules! for_matching_mut {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __encos_match {
-    // Read one marker at a time, recording every required component name.
     (@collect $reg:ident $job:tt $skip:tt [$($need:ident,)*]; &mut $c:ident, $($rest:tt)*) => {
         $crate::__encos_match!(@collect $reg $job $skip [$($need,)* $c,]; $($rest)*)
     };
@@ -60,7 +108,7 @@ macro_rules! __encos_match {
         const _: ::core::marker::PhantomData<($($need,)* $($skip,)*)> = ::core::marker::PhantomData;
         $reg!((@count ([$($skip,)*] [$($need,)*])))
     }};
-    (@plan $t:ident ([$($skip:ident,)*] [$($need:ident,)*])) => {{
+    (@plan $t:ty, ([$($skip:ident,)*] [$($need:ident,)*])) => {{
         $crate::matching::check::Yes
             $(.and($crate::__encos_present!($t, $need)))*
             $(.and($crate::__encos_present!($t, $skip).invert()))*
@@ -69,15 +117,15 @@ macro_rules! __encos_match {
         const _: ::core::marker::PhantomData<($($need,)* $($skip,)*)> = ::core::marker::PhantomData;
         $reg!(($w (($w $req $visit) [$($skip,)*] [$($need,)*])))
     }};
-    (@table $t:ident $table:ident (($w:ident $req:tt (|$row:ident| $body:block))
+    (@table $t:ty, $table:ident (($w:ident $req:tt (|$row:ident| $body:block))
         [$($skip:ident,)*] [$($need:ident,)*])) => {{
-        let matched = $crate::__encos_match!(@plan $t ([$($skip,)*] [$($need,)*]));
+        let matched = $crate::__encos_match!(@plan $t, ([$($skip,)*] [$($need,)*]));
         for $row in matched.select($table).items::<$crate::request! $req>() $body
     }};
-    (@table $t:ident $table:ident (($w:ident $req:tt
+    (@table $t:ty, $table:ident (($w:ident $req:tt
         (optional $opt:ident, |$row:ident, $value:ident| $body:block))
         [$($skip:ident,)*] [$($need:ident,)*])) => {{
-        let matched = $crate::__encos_match!(@plan $t ([$($skip,)*] [$($need,)*]));
+        let matched = $crate::__encos_match!(@plan $t, ([$($skip,)*] [$($need,)*]));
         let present = $crate::__encos_present!($t, $opt);
         const _: ::core::marker::PhantomData<$opt> = ::core::marker::PhantomData;
         let (yes, no) = present.divide(matched.select($table));
@@ -94,7 +142,6 @@ macro_rules! __encos_match {
     }};
 }
 
-// For testing a concrete table whose schema is already known.
 #[doc(hidden)]
 pub mod check {
     use crate::{schema::Schema, sealed::Index, view::View};

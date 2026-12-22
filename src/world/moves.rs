@@ -2,7 +2,7 @@ use super::World;
 use crate::{
     archetype::Archetype,
     archlist::{ArchList, DestroyQueue},
-    entity::Entity,
+    entity::{Entity, EntityKey},
     schema::Schema,
     sealed::Index,
 };
@@ -26,19 +26,19 @@ impl<'w, A: ArchList> World<'w, A> {
         From: Index,
         To: Index,
         A::Store: Selector<Archetype<S>, From> + Selector<Archetype<D>, To>,
-        A::Destroy: Selector<DestroyQueue, To>,
+        A::Links<'w>: Selector<&'w DestroyQueue<'w>, To>,
     {
         let dest = <A::Store as Selector<Archetype<D>, To>>::get_mut(&mut self.store);
         if let Err(error) = dest.try_reserve(1) {
             return Err((error, owner));
         }
-        
+
         let source = <A::Store as Selector<Archetype<S>, From>>::get_mut(&mut self.store);
         let row = source.swap_remove(owner.into_id());
         let (new_row, output) = change(row);
         let dest = <A::Store as Selector<Archetype<D>, To>>::get_mut(&mut self.store);
         let id = dest.push(new_row);
-        
+
         Ok((Entity::new(id, self.destroy.get()), output))
     }
 }
@@ -54,7 +54,7 @@ pub trait Exchange<
     Make: Indices,
 > where
     A::Store: Selector<Archetype<S>, From>,
-    A::Destroy: Selector<DestroyQueue, To>,
+    A::Links<'w>: Selector<&'w DestroyQueue<'w>, To>
 {
     fn exchange<D: Schema, Removed: Schema>(
         &mut self,
@@ -83,7 +83,7 @@ impl<
 > Exchange<'w, A, S, From, To, Added, Take, Make> for World<'w, A>
 where
     A::Store: Selector<Archetype<S>, From>,
-    A::Destroy: Selector<DestroyQueue, To>,
+    A::Links<'w>: Selector<&'w DestroyQueue<'w>, To>
 {
     fn exchange<D: Schema, Removed: Schema>(
         &mut self,
@@ -111,7 +111,7 @@ where
 pub trait Insert<'w, A: ArchList, S: Schema, From: Index, To: Index, T, Make: Indices>
 where
     A::Store: Selector<Archetype<S>, From>,
-    A::Destroy: Selector<DestroyQueue, To>,
+    A::Links<'w>: Selector<&'w DestroyQueue<'w>, To>
 {
     fn insert<D: Schema>(&mut self, owner: Entity<'w, From>, value: T) -> Entity<'w, To>
     where
@@ -124,7 +124,7 @@ impl<'w, A: ArchList, S: Schema, From: Index, To: Index, T, Make: Indices>
 Insert<'w, A, S, From, To, T, Make> for World<'w, A>
 where
     A::Store: Selector<Archetype<S>, From>,
-    A::Destroy: Selector<DestroyQueue, To>,
+    A::Links<'w>: Selector<&'w DestroyQueue<'w>, To>
 {
     #[inline]
     fn insert<D: Schema>(&mut self, owner: Entity<'w, From>, value: T) -> Entity<'w, To>
@@ -143,11 +143,37 @@ where
 {
     fn get_many_mut<'a, C>(
         &'a mut self,
-        owners: [&Entity<'w, I>; N],
+        owners: [impl EntityKey<'w, Table = I>; N],
     ) -> Result<[&'a mut C; N], GetDisjointMutError>
     where
         S: 'a,
         S::Cols: Selector<Vec<C>, J>;
+
+    #[inline]
+    fn get_group_mut<'a, C>(
+        &'a mut self,
+        owners: &[Entity<'w, I>; N],
+    ) -> [&'a mut C; N]
+    where
+        S: 'a,
+        S::Cols: Selector<Vec<C>, J>,
+    {
+        self.get_many_mut::<C>(owners.each_ref())
+            .expect("a group of owners must have distinct live rows")
+    }
+
+    #[inline]
+    fn get_distinct_mut<'a, C>(
+        &'a mut self,
+        owners: [&mut Entity<'w, I>; N],
+    ) -> [&'a mut C; N]
+    where
+        S: 'a,
+        S::Cols: Selector<Vec<C>, J>,
+    {
+        self.get_many_mut::<C>(owners.map(|e| &*e))
+            .expect("distinct live owners must have distinct rows")
+    }
 }
 
 impl<'w, A: ArchList, S: Schema, I: Index, J: Index, const N: usize> Many<'w, A, S, I, J, N>
@@ -158,7 +184,7 @@ where
     #[inline]
     fn get_many_mut<'a, C>(
         &'a mut self,
-        owners: [&Entity<'w, I>; N],
+        owners: [impl EntityKey<'w, Table = I>; N],
     ) -> Result<[&'a mut C; N], GetDisjointMutError>
     where
         S: 'a,
@@ -166,6 +192,6 @@ where
     {
         self.store
             .get_mut()
-            .get_many_mut::<C, J, N>(owners.map(Entity::id))
+            .get_many_mut::<C, J, N>(owners.map(|e| e.entity_ref().id()))
     }
 }

@@ -1,4 +1,3 @@
-//! Compare public lookups with values stored alongside owners, independent of row order.
 use encos::world::Pluck;
 use encos::{
     access::{Read, Write},
@@ -11,7 +10,6 @@ type Stopped = HList![i64, u64];
 type Tables = HList![Stopped, Moving];
 type Update = HList![HList![Write<i64>, Read<i32>], HList![Read<i32>, Write<u64>]];
 
-// Fixed seeds make a failing sequence reproducible without a random-number dependency.
 struct Choices(u64);
 
 impl Choices {

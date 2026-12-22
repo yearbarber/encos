@@ -1,0 +1,16 @@
+destroy_each 36
+destroy_each;world::destroy 1
+destroy_each;world::destroy;archetype::swap_remove 136
+destroy_each;world::destroy;archetype::swap_remove;schema::swap_remove 164
+drop_owners 25
+drop_owners;entity::drop;archlist::push 113
+drop_owners;entity::drop;archlist::push;archlist::append 201
+flush_queue;world::flush;archlist::flush 1
+flush_queue;world::flush;archlist::flush;archetype::remove_queued 46
+flush_queue;world::flush;archlist::flush;archetype::remove_queued;archetype::swap_remove 25
+flush_queue;world::flush;archlist::flush;archetype::remove_queued;archetype::swap_remove;schema::swap_remove 142
+spawn_each 258
+spawn_each;world::spawn 17
+spawn_each;world::spawn;archetype::push;archetype::alloc_id 190
+spawn_each;world::spawn;archetype::push;schema::push 199
+spawn_each;world::spawn;archetype::try_reserve 5

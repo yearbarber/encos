@@ -66,8 +66,6 @@ fn a_shared_read_is_compatible_but_a_writer_conflicts_in_the_same_table() {
     assert!(!conflict(&movement, &elsewhere));
 }
 
-// A real job needs exclusive rows. Build the iterator on the world thread.
-// Collecting references costs memory, so measure before adopting this approach.
 #[test]
 fn workers_update_disjoint_rows_and_join_before_flush() {
     struct Pos(i32);

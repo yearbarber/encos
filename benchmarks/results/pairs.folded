@@ -1,0 +1,16 @@
+borrowed_keys 565
+borrowed_keys;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut 257
+borrowed_keys;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut;archetype::borrow_pair 127
+borrowed_keys;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut;archetype::borrow_pair;slice::get_disjoint_mut 12
+borrowed_keys;transfer 796
+owner_pairs 1095
+owner_pairs;pair::get_pair_mut 28
+owner_pairs;pair::get_pair_mut;entity::entity_ref;entity::as_ref;entity::new 36
+owner_pairs;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut 593
+owner_pairs;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut;archetype::borrow_pair 360
+owner_pairs;pair::get_pair_mut;pair::fetch;archetype::get_pair_mut;archetype::borrow_pair;slice::get_disjoint_mut 16
+owner_pairs;transfer 1313
+resolved_rows 397
+resolved_rows;indexed::get_pair_mut;archetype::borrow_pair 39
+resolved_rows;indexed::get_pair_mut;archetype::borrow_pair;slice::get_disjoint_mut 20
+resolved_rows;transfer 469

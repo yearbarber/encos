@@ -35,6 +35,27 @@ fn the_next_system_sees_the_new_position() {
 }
 
 #[test]
+fn a_saved_system_can_keep_a_key_while_the_world_changes() {
+    World::<Tables>::run(|mut w| {
+        let [first, actor] =
+            w.spawn_batch([0, 1].map(|x| hlist![Position(x), Velocity(0), Visible(true)]));
+        let key = actor.as_ref();
+        let mut step = 0;
+        let accelerate = w.system(|w| {
+            step += 1;
+            w.get_mut::<Velocity>(key).0 += step;
+        });
+        let mut systems = hlist![accelerate, movement];
+        w.run_schedule(&mut systems);
+        assert_eq!(w.get::<Position>(key).0, 2);
+        w.destroy(first);
+        w.run_schedule(&mut systems);
+        assert_eq!(w.get::<Position>(key).0, 5);
+        assert_eq!(step, 2);
+    });
+}
+
+#[test]
 fn an_owner_discarded_in_system_one_disappears_before_system_two() {
     World::<Tables>::run(|mut w| {
         let mut doomed = Some(w.spawn(hlist![Position(0), Velocity(1), Visible(true)]));

@@ -52,7 +52,6 @@ fn removing_first_last_and_only_rows_allows_a_fresh_start() {
             let b = world.spawn(actor(i + 1));
             let c = world.spawn(actor(i + 2));
             assert_eq!(world.destroy(a), actor(i));
-            // C moved into A's row, so B is now last.
             assert_eq!(world.destroy(b), actor(i + 1));
             assert_eq!(world.destroy(c), actor(i + 2));
         }

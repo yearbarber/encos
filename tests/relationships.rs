@@ -58,7 +58,6 @@ impl<'d, T> Directory<'d, T> {
         let Some(old) = entry.take() else {
             return false;
         };
-        // A panic here retires the vacant slot. It never enters the free list.
         *entry = Some(f(old));
         true
     }

@@ -1,4 +1,3 @@
-// A stand-alone two-column layout experiment. No public keys or user callbacks.
 #[derive(Default)]
 struct Chunk {
     x: Vec<i32>,
